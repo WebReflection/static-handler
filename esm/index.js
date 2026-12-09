@@ -1,4 +1,4 @@
-import {extname, resolve} from 'path';
+import {extname, resolve, sep} from 'path';
 import {createReadStream, statSync} from 'fs';
 import mime from './mime.js';
 
@@ -13,7 +13,10 @@ const rangeExp = /^bytes=(\d+)-(\d*)/;
  * @param {object=} headers optional extra headers to inject
  * @returns {(req: import('http').IncomingMessage, res: import('http').ServerResponse) => boolean}
  */
-export default (baseDir, headers = {}) =>
+export default (baseDir, headers = {}) => {
+  const root = resolve(baseDir);
+  const prefix = root.endsWith(sep) ? root : root + sep;
+
   /**
    * A simple handler used to serve a static file. Returns `true`
    * if the file has been served, `false` otherwise.
@@ -21,7 +24,7 @@ export default (baseDir, headers = {}) =>
    * @param {import('http').ServerResponse} res the server response
    * @returns {boolean}
    */
-  function handler({method, url, headers: {range} = {}}, res) {
+  return function handler({method, url, headers: {range} = {}}, res) {
     if (method !== "GET")
       return false;
 
@@ -32,16 +35,38 @@ export default (baseDir, headers = {}) =>
     if (url.endsWith('/'))
       url += 'index.html';
 
-    const stats = statSync(baseDir + url, {throwIfNoEntry: false});
+    let file;
+    try {
+      file = decodeURIComponent(url).replace(/^\/+/, '');
+    }
+    catch (o_O) {
+      return false;
+    }
+
+    if (file.includes('\0'))
+      return false;
+
+    file = resolve(root, file);
+
+    if (file !== root && !file.startsWith(prefix))
+      return false;
+
+    let stats;
+    try {
+      stats = statSync(file, {throwIfNoEntry: false});
+    }
+    catch (o_O) {
+      return false;
+    }
 
     if (!stats)
       return false;
 
     if (stats.isFile()) {
       const {size} = stats;
-      const contentType = mime[extname(url)] || 'application/octet-stream';
+      const contentType = mime[extname(file)] || 'application/octet-stream';
       const head = [];
-      const stream = [resolve(baseDir, '.' + url)];
+      const stream = [file];
       try {
         if (rangeExp.test(range || '')) {
           const {$1, $2} = RegExp;
@@ -83,5 +108,5 @@ export default (baseDir, headers = {}) =>
       return handler({method: 'GET', url: url + '/'}, res);
 
     return false;
-  }
-;
+  };
+};

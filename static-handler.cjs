@@ -25,6 +25,7 @@ const {env, argv} = process;
 const args = argv.slice(2);
 
 let CORS, COOP, COEP, CORP;
+let HOST = '127.0.0.1';
 let PATH = '/';
 let {PORT = 8080} = env;
 let VERBOSE = false;
@@ -73,6 +74,16 @@ for (let i = 0; i < args.length; i++) {
           PORT = parseInt(args[i], 10);
           break;
         }
+        help(1, 'Invalid port', args[i]);
+        break;
+      case '--host':
+        if ((i + 1) < args.length) {
+          i++;
+          HOST = args[i];
+          break;
+        }
+        help(1, 'Missing host', '--host');
+        break;
       default:
         help(1, 'Unknow option', args[i]);
     }
@@ -104,7 +115,7 @@ const server = require('http').createServer((req, res) => {
   res.end();
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   if (VERBOSE) {
     const extras = ['--verbose'];
     if (CORS) extras.push('--cors');
@@ -113,7 +124,8 @@ server.listen(PORT, () => {
     if (CORP) extras.push('--corp');
     console.log(`\n\x1b[7m\x1b[1m static-handler \x1b[0m \x1b[2m${extras.join(' ')}\x1b[0m`);
   }
-  console.log(`\x1b[1mhttp://localhost:${PORT}${PATH}\x1b[0m \x1b[2m@ ${dir}\x1b[0m`);
+  const host = HOST === '127.0.0.1' ? 'localhost' : HOST.includes(':') ? `[${HOST}]` : HOST;
+  console.log(`\x1b[1mhttp://${host}:${PORT}${PATH}\x1b[0m \x1b[2m@ ${dir}\x1b[0m`);
 });
 
 function help(code, ...rest) {
@@ -127,6 +139,7 @@ function help(code, ...rest) {
   \x1b[1moptions\x1b[0m
 
     --port | -p XXXX  \x1b[2moptional port to use\x1b[0m
+    --host HOST       \x1b[2mbind host, defaults to\x1b[0m 127.0.0.1\x1b[2m (use\x1b[0m 0.0.0.0\x1b[2m to expose)\x1b[0m
     --verbose | -v    \x1b[2mlogs requirested files\x1b[0m
     --help | -h       \x1b[2mthis message${ERROR ? ' without errors' : ''}\x1b[0m
     --path /dir       \x1b[2muse \x1b[0m/dir/\x1b[2m as base path\x1b[0m
